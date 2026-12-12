@@ -41,7 +41,7 @@ def find_cells(scene: np.ndarray, color: str, min_area: int = 400, merged: list 
     if color == "red":
         m = ((hh < 8) | (hh > 172)) & (ss > 150) & (vv > 150)
     elif color == "blue":
-        m = (hh > 98) & (hh < 108) & (ss > 150) & (vv > 150)
+        m = (hh >= 101) & (hh < 108) & (ss > 165) & (vv > 150)   # teinte ~103, saturation ~210 ; la glace (99-100, ~155) est écartée
     else:
         raise ValueError(color)
     roi = np.zeros((h, w), bool)                      # zone de jeu : on exclut barre du haut et menus
