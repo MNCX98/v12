@@ -90,6 +90,9 @@ def test_ui(ctx: Context) -> np.ndarray:
             (f"visible (score {f['sort_attaque'].score:.2f})" if "sort_attaque" in f else "non visible"))
     ctx.log("Icône du Pied du Sacrieur : " +
             (f"visible (score {f['pied_du_sacrieur'].score:.2f})" if "pied_du_sacrieur" in f else "non visible"))
+    heal = ctx.config.heal_item_icon
+    ctx.log(f"Objet de soin « {ctx.config.heal_item_name} » (barre d'objets) : " +
+            (f"visible (score {f[heal].score:.2f})" if heal in f else "non visible"))
     ctx.log("Fenêtre « Résultat du combat » (fin de combat) : " +
             (f"visible, bouton de fermeture " + ("trouvé" if "fermer_resultat" in f else "INTROUVABLE")
              if "resultat_titre" in f else "non visible"))

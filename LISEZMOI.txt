@@ -1,10 +1,12 @@
-DofusAuto — version 0.8.4 (Phases 1 à 6 : combats en boucle)
-===========================================================
+DofusAuto — version 0.9.6
+=========================
 
 LANCER
-  Double-clique sur DofusAuto.exe. Rien d'autre à installer.
+  Avec l'exécutable : double-clique sur DofusAuto.exe. Rien d'autre à installer.
   (Windows peut afficher « Windows a protégé votre ordinateur » :
    clique sur « Informations complémentaires » puis « Exécuter quand même ».)
+  Sans exécutable (dossier du programme) : installe les dépendances une fois avec
+  « pip install -r requirements.txt », puis lance « python main.py ».
 
 AVANT DE TESTER
   - Lance BlueStacks avec Dofus Touch, sur une carte où un monstre est visible.
@@ -64,7 +66,13 @@ RÉGLAGES
   - 2e sort : après les Coagulations (si toutes ont réussi), le programme lance
     le Pied du Sacrieur (3 PA) sur un monstre au contact. Réglage « second_spell »
     (true/false) dans config.json.
-  - Autres réglages : fichier config.json (à ouvrir avec le Bloc-notes).
+  - Marge de bord de carte (Réglages) : 8 % conseillé. À 3 %, la marge est plus fine qu'une case et un monstre
+    proche du bord peut te faire changer de carte. Les monstres plus près du bord que cette marge sont ignorés.
+  - Retour sur la carte d'origine (Réglages, décoché par défaut) : filet de sécurité si le personnage sort par un bord.
+    Le « Délai sans monstre » se règle de 30 s à 3600 s : si ton jeu te déconnecte après un certain temps sans
+    mouvement du personnage, mets un délai plus court que cette durée.
+  - Autres réglages : fichier config.json (à ouvrir avec le Bloc-notes). Une valeur du mauvais type (du texte à la
+    place d'un nombre…) est remplacée par la valeur par défaut, avec un avertissement dans le journal.
 
 AJOUTER UN MONSTRE
   Dans le dossier assets\monsters : un sous-dossier par monstre, un PNG par
@@ -72,9 +80,16 @@ AJOUTER UN MONSTRE
   Pour une détection fiable, rogne au plus près du monstre, ou envoie-moi
   la capture complète et je prépare l'image avec son masque.
 
+FICHIERS ÉCRITS PAR LE PROGRAMME (dossier « logs »)
+  - journal_AAAA-MM-JJ.txt : le journal du jour (supprimé après 14 jours), avec le détail des clics sur la carte.
+  - diag_….png, tour_….png, placement_….png… : images annotées de routine (les 150 plus récentes sont gardées).
+  - erreur_….png, aucun_monstre_….png, retour_echec_….png, fermeture_impossible_….png, tour_introuvable_….png… :
+    captures prises quand quelque chose ne va pas (jamais supprimées automatiquement).
+
 EN CAS DE PROBLÈME
-  Envoie-moi : le texte du journal (zone en bas de la fenêtre), les images du
-  dossier « logs » (diag_….png) et les images du dossier « captures ».
+  Envoie-moi : le fichier journal du jour (logs\journal_AAAA-MM-JJ.txt, ou le texte de la zone en bas de la
+  fenêtre), les captures « erreur_… » ou « aucun_monstre_… » du dossier « logs », et si besoin les images du
+  dossier « captures ».
 
 MODE D'AFFICHAGE
   Le programme fonctionne avec le « mode créature » (petits pions en combat)
@@ -83,5 +98,183 @@ MODE D'AFFICHAGE
 LIMITES CONNUES DE CETTE VERSION
   - Le clic utilise la vraie souris : ne la touche pas pendant que le
     programme tourne.
-  - Si une fenêtre inattendue apparaît (montée de niveau, message…), le programme ne la connaît pas.
+  - Une fenêtre à croix verte (montée de niveau, défi…) est fermée automatiquement ; toute autre fenêtre inconnue
+    n'est pas gérée.
+  - Le programme ne détecte ni une déconnexion du jeu, ni la mort du personnage, et ne limite pas la durée d'un combat.
+  - La vie n'est contrôlée qu'entre les combats ; si le cœur n'est pas visible, le contrôle est ignoré (ligne dans le journal).
   - Le placement suppose BlueStacks à la même taille que les captures de référence.
+
+
+HISTORIQUE DES VERSIONS (du plus récent au plus ancien)
+=======================================================
+
+VERSION 0.9.6 : rangement
+  - config.json : une valeur du mauvais type (texte à la place d'un nombre, etc.) ne fait plus planter le programme plus
+    tard : elle est remplacée par la valeur par défaut, avec un avertissement dans le journal au démarrage. Un fichier
+    abîmé donne les réglages par défaut. Le config.json livré contient la marge de bord à 8 %.
+  - Journal : la ligne « N monstre(s) reconnu(s), tous à moins de X % du bord » est regroupée comme « Aucune cible »
+    (une ligne par minute au plus, avec un compte).
+  - requirements.txt : bornes hautes ajoutées (versions testées : PySide6 6.12, OpenCV 5.0, NumPy 2.5, mss 10.2).
+  - LISEZMOI remis en ordre : le mode d'emploi est en haut, l'historique des versions en bas.
+  - Rien d'autre n'a changé : détection, combat, fermeture des fenêtres, vie, sorts, retour de carte.
+
+VERSION 0.9.5 : journal dans un fichier, journal des clics, retour sur la carte d'origine
+  - JOURNAL : tout ce qui s'affiche dans la fenêtre est aussi écrit dans logs\journal_AAAA-MM-JJ.txt (un fichier par jour,
+    ouvrable avec le Bloc-notes ; bouton « Dossier des journaux »). Chaque session commence par un en-tête (version,
+    réglages, monstres chargés) et se termine par un résumé (durée, combats, changements de carte, retours). Les journaux
+    de plus de 14 jours sont supprimés. Les lignes « Aucune cible » ne sont écrites qu'une fois par minute (avec un compte).
+  - JOURNAL DES CLICS (fichier seulement, pas dans la fenêtre) : chaque clic sur la carte note sa nature (monstre, placement,
+    déplacement, sort sur adversaire, sort sur moi) et sa position en % de la zone de jeu, avec le bord le plus proche.
+    Exemple : « Clic carte [monstre] en (354, 528) : 3 % depuis la gauche, 50 % depuis le haut (bord le plus proche :
+    gauche, à 3 %) ». Au prochain changement de carte accidentel, le dernier clic avant l'incident est lisible.
+  - DÉTECTION DU CHANGEMENT DE CARTE (fichier seulement) : à chaque observation hors combat, le décor est comparé à
+    l'observation précédente (une image minuscule de ~4 ko, rien n'est enregistré). Écart noté dans le journal dès qu'il
+    dépasse 6 ; au-delà de 16 : « CHANGEMENT DE CARTE probable », avec le dernier clic carte. Seuil : \"map_change_threshold\".
+  - RETOUR SUR LA CARTE D'ORIGINE (Réglages, DÉSACTIVÉ par défaut) : si aucun monstre n'est vu pendant le délai (300 s par
+    défaut) ET que le dernier clic sur la carte était près d'un bord (à moins de « marge de bord + 12 % »), le programme
+    pense être sorti par ce bord : il clique le bord OPPOSÉ (3 points au plus le long du bord, si une case est bloquée),
+    puis attend de revoir un monstre. UNE SEULE TENTATIVE : en cas d'échec, il s'arrête avec une capture (retour_echec_*.png).
+    Si le dernier clic était au milieu de la carte, il n'a pas pu en sortir : il continue de chercher.
+    VERSION SIMPLE par défaut : le retour ne dépend que du délai sans monstre et du dernier clic. L'option « Vérifier que la
+    carte a vraiment changé » (décochée par défaut) compare en plus le décor actuel à celui de la dernière carte où un monstre
+    a été vu ; s'il est le même, le programme ne bouge pas. À cocher si tu constates des retours inutiles.
+    La détection du changement de carte (ci-dessus) ne fait qu'écrire dans le journal : elle ne déclenche rien.
+  - « Arrêt si aucun monstre » est inchangé et reste prioritaire : s'il est réglé plus court que le délai du retour,
+    le programme s'arrête avant de tenter le retour (mets-le à « jamais » ou plus long).
+  - Rien d'autre n'a changé : détection des monstres, combat, fermeture des fenêtres, vie, sorts (tous les bancs de test
+    donnent les mêmes résultats qu'avant).
+  - Réglages config.json : \"return_enabled\", \"return_after_s\", \"return_check_map\", \"map_change_threshold\",
+    \"journal_keep_days\".
+
+VERSION 0.9.4 : objet de soin au choix (potion, pain…)
+  - Onglet Combat, ligne « Objet de soin » sous « Vie minimale » : le bouton « Choisir… » ouvre la même fenêtre de
+    découpe que l'onglet Sorts (ouvrir une image, coller, ou capturer le jeu). Entoure UNIQUEMENT l'image de l'objet
+    dans la barre d'objets, SANS le petit nombre (stock) affiché en haut à gauche : commence juste en dessous. Ce nombre
+    change à chaque utilisation et le programme s'en sert pour vérifier que l'objet a bien été utilisé.
+  - L'image est enregistrée dans le dossier spells (conso_soin.png) et rechargée aussitôt. Le champ à côté du nom de
+    l'objet sert au journal (« J'utilise « pain » »). Le bouton « Potion » revient à la potion intégrée.
+  - Tests > Boutons du jeu indique maintenant si l'objet de soin est visible (avec son score).
+  - Si l'image choisie a disparu, le programme revient à la potion (avec un avertissement dans le journal).
+  - Réglages config.json : \"heal_item_icon\" (potion_vie ou conso_soin) et \"heal_item_name\".
+
+VERSION 0.9.3 : le sort d'ouverture est relancé quand il est rechargé
+  - Tant que le sort d'ouverture (le boost du 1er tour) se recharge, son icône est assombrie et porte un chiffre. Dès que
+    ce chiffre disparaît, le programme le relance sur son personnage au début du tour, exactement comme au 1er tour
+    (clic sur le sort, clic sur soi, confirmation). Comme au 1er tour, les sorts secondaires ne sont pas lancés ce tour-là.
+  - Réglage « Le relancer dès qu'il est rechargé » (onglet Combat, à côté de « Sort d'ouverture »), ou "opening_recast"
+    dans config.json : activé par défaut. Il ne fait rien si « Sort d'ouverture » est décoché.
+  - Si deux relances de suite échouent dans un même combat, le programme n'essaie plus jusqu'à la fin de ce combat.
+  - Nouveaux monstres : voir assets\monsters (kani, meulou, mili, troll).
+
+VERSION 0.9.2 : plus de sortie de carte involontaire
+  - Un clic sur une case du bord de la carte fait changer de carte (le monstre a bougé, le personnage marche jusqu'à la
+    case cliquée). Les monstres à moins de x % du bord de la zone de jeu ne sont plus cliqués ; ils restent détectés
+    et ignorés seulement pour le clic. Réglage « Marge de bord de carte » (onglet Réglages) ou "edge_margin_pct" dans
+    config.json : 3 % par défaut (environ une case), 0 = désactivé. Une case fait environ 2,5 % de la hauteur et 3,4 %
+    de la largeur de la zone. Si tous les monstres sont au bord, le programme attend qu'ils s'éloignent.
+    L'aperçu montre la zone cliquable (cadre jaune) et marque d'une croix rouge les monstres ignorés.
+    La zone de jeu est repérée automatiquement (bandeau de publicité BlueStacks affiché ou non, bandes noires).
+  - Option « Arrêt si aucun monstre » (onglet Réglages) ou "lost_stop_after_s" : si aucun monstre n'est reconnu pendant
+    ce nombre de secondes, le programme s'arrête avec la capture « aucun_monstre_….png » (peut-être sur une autre
+    carte). 0 = jamais (comportement d'avant). Le retour automatique sur la carte d'origine n'est pas géré.
+
+VERSION 0.9.1 : transfert vers la monture plus robuste
+  - Le menu « Transférer… » n'était pas reconnu alors que les fenêtres Monture et Inventaire l'étaient (« Le menu de
+    transfert n'est pas apparu ») : son texte, très fin, n'était lu qu'à l'échelle d'origine, à 1 % près (à 1 % d'écart
+    son score tombe de 1,00 à 0,5), alors que l'adaptation automatique à la taille de la fenêtre n'est jamais parfaite.
+    Les titres et le menu sont maintenant cherchés à plusieurs échelles (0,90 à 1,10), le menu est validé par ses deux
+    lignes (« tous les objets » et « les objets visibles ») bien placées l'une par rapport à l'autre, et la position des
+    flèches vertes suit l'échelle trouvée. Vérifié sur la capture de référence mise à l'échelle de 0,92 à 1,10 : 56/56.
+  - Si le menu n'apparaît toujours pas : capture annotée « transfert_menu_absent_….png » dans logs (titres en jaune,
+    clics en rouge) et meilleur score de lecture dans le journal.
+  - « Aucun tour à jouer pendant 120 s » : le programme enregistre maintenant « tour_introuvable_….png » (ce qu'il voit)
+    et note l'échelle d'affichage et les éléments reconnus dans le journal.
+
+VERSION 0.9.0 : code remis en ordre + choix des sorts par capture d'écran
+  1) Nettoyage SANS changement de comportement. phases/p4_tour.py (731 lignes) est découpé :
+       turn_helpers.py  outils communs (recherche d'icônes, confirmation, diagnostics)
+       primary_spell.py sort principal (Coagulation) : sélection, désélection, resélection
+       movement.py      choix de la case, ma position, déplacement
+       casting.py       sort d'ouverture, sorts secondaires (Pied du Sacrieur), fin de tour
+       p4_tour.py       l'enchaînement d'un tour, en petites étapes lisibles
+     Preuve d'équivalence : l'ancien code (tests/legacy/p4_tour_legacy.py, figé) et le nouveau jouent côte à côte
+     3000 tours simulés, 100 enchaînements d'écrans réels et chaque fonction déplacée sur de vraies captures :
+     mêmes clics, mêmes lignes de journal, mêmes décisions. Lancer toute la batterie :  python tests/run_all.py
+     (ou  python tests/run_all.py --fast  pour sauter les deux bancs les plus longs).
+     Réglages d'écran regroupés dans core.combat.apply_layout(). Petit défaut corrigé au passage : l'icône d'un sort
+     lue hors de l'image (fenêtre redimensionnée) faisait planter le tour.
+  2) Nouvel onglet « Sorts » : choisir les sorts à jouer, par classe, sans toucher au code.
+       - Le profil intégré (sort d'ouverture + Coagulation + Pied du Sacrieur) est en lecture seule et reste le
+         profil par défaut : sans rien changer, le programme fait exactement comme avant.
+       - « Nouveau profil… » ou « Dupliquer… » crée un profil modifiable (par exemple une autre classe).
+       - Pour chaque sort (ouverture, principal, secondaires) : « Choisir l'icône depuis une capture… » ouvre une
+         fenêtre où l'on ouvre une image, colle une capture (Win+Maj+S puis Ctrl+V) ou capture le jeu (dans 2 s), puis
+         où l'on entoure l'icône du sort à la souris. Le programme vérifie la zone : taille, sort non sélectionné
+         (pas de cadre orange), icône qui ne ressemble pas à une autre. Les icônes sont enregistrées dans le
+         dossier « spells » à côté du programme, les profils dans spells/profiles.json.
+       - Rôles : ouverture = 1er tour seulement, lancé sur soi ; principal = lancé sur l'adversaire le plus proche
+         à portée, « Lancers par tour » fois (onglet Combat) ; secondaires = ensuite, sur un adversaire au contact
+         (le personnage se rapproche s'il lui reste des PM).
+       - Le profil choisi s'applique au prochain « Démarrer » ou « Tester ». Les cases à cocher « Sort d'ouverture »
+         (onglet Combat) et le réglage « second_spell » de config.json restent valables pour tous les profils.
+     Limites : un sort se lance toujours sur l'adversaire à portée (ou sur soi pour l'ouverture) ; les sorts de zone,
+     d'invocation ou de soin sur un allié ne sont pas encore gérés. La portée est lue sur la zone colorée affichée par
+     le jeu quand le sort est sélectionné : un sort dont la zone n'apparaît pas à l'écran sera joué en « portée
+     illisible » (adversaires à blind_range_max_cells cases ou moins).
+
+VERSION 0.8.8 : adversaire caché derrière un décor
+  - Correction : quand un monstre était presque entièrement caché derrière un bloc d'herbe (seul un petit arc de
+    son anneau bleu dépassait), le programme disait « Aucun adversaire visible », ne bougeait pas et passait son tour,
+    tour après tour. Il retrouve maintenant l'anneau à partir de ce simple arc (ajustement sur la forme de l'anneau).
+  - Filet de sécurité : si plus aucun adversaire n'est visible alors qu'il y en avait un plus tôt dans le combat,
+    le programme se rapproche de la dernière position connue au lieu de passer son tour sans bouger.
+  - Toute la carte est maintenant surveillée : la zone d'écran en haut à gauche (x < 412, y < 570) n'est plus
+    ignorée. Elle ne l'était que pour la colonne d'icônes du panneau « Challenges » déplié. Si tu gardes ce panneau
+    déplié en combat et que le programme confond une icône avec ton personnage, mets "challenges_panel_open": true
+    dans config.json. La frise des tours, « Fin du tour » et la barre « Challenges » restent ignorées : il n'y a pas de carte là.
+  - Premier tour : après le sort d'ouverture, le programme essayait parfois de lancer Coagulation sur des adversaires
+    hors de portée (clics dans le vide), puis se déplaçait. Corrections : (1) il vérifie que le sort d'ouverture est
+    bien désélectionné et laisse l'écran se stabiliser ; (2) si la zone de portée n'est pas encore affichée, il attend
+    jusqu'à 2 s qu'elle apparaisse avant de conclure qu'elle est illisible. Si le problème revient, envoie le journal du
+    1er tour (lignes « Portée du sort illisible » / « Diagnostic de sélection ») et l'image selection_sort_….png du dossier logs.
+  - Portée du sort illisible : le programme n'essaie plus des adversaires manifestement trop loin (il cliquait des
+    cibles à 7, 10 ou 17 cases). Il n'essaie que ceux à « blind_range_max_cells » cases ou moins (5 par défaut,
+    réglable dans config.json) et se rapproche sinon. Le point de départ des distances est maintenant la dernière
+    position connue du personnage quand sa portée n'est pas visible.
+  - Placement : les monstres sont maintenant repérés par leur anneau bleu (visible dès le placement) plutôt que par la
+    taille des cases bleues. Cela corrige les placements loin des monstres et le cas « 0 case bleue lue ».
+  - Un « adversaire » situé sur mon propre personnage (distance < 0,8 case) est ignoré : le programme lançait parfois
+    Coagulation sur lui-même.
+  - Recherche de monstre : le « meilleur score » du journal est maintenant le score de la vérification précise
+    (avant, c'était celui du balayage rapide, d'où « 0.83 pour un seuil de 0.80 » sans aucune cible).
+  - Haut gauche de la carte : la détection ignorait tout le quart haut-gauche de l'écran (x < 922, y < 275), pensé pour
+    une frise de portraits très large. Avec la disposition compacte (un portrait, « Fin du tour » à gauche), le personnage
+    et des monstres collés à lui, près du bord haut de la carte, n'étaient jamais vus : le programme ne les attaquait pas
+    et ne pouvait plus bouger (c'est ce qui a fait mourir le personnage). Nouveau réglage dans config.json :
+    "turn_bar_compact": true (défaut, zone ignorée réduite à x < 605, y < 301) ; false pour l'ancienne frise large.
+  - Pied du Sacrieur : si personne n'est à portée, le programme désélectionne le sort et regarde s'il reste des PM
+    (cases vertes de déplacement visibles). Si oui, il se rapproche de l'adversaire le plus proche (case verte la plus
+    proche de lui) puis relance le Pied du Sacrieur ; sinon il passe comme avant. Un seul déplacement par tentative,
+    pas de boucle. Réglage : "move_when_out_of_range" dans config.json (désactive aussi ce déplacement).
+  - Monture : l'image « inv_monture.png » n'était pas l'icône de la monture (une patte sur un bouclier, très
+    probablement « Compagnon ») : elle est remplacée par la vraie (tête de dragodinde jaune).
+  - Monture : le programme cliquait sur l'icône de la monture dès qu'il la voyait apparaître pendant l'animation de
+    dépliage du menu du bas, alors qu'elle glissait encore : le clic tombait sur « Compagnon ». Il attend maintenant que
+    les boutons soient immobiles (menu, fenêtre de la monture, fenêtres Monture/Inventaire) et réessaie une fois en
+    refermant la fenêtre ouverte par erreur.
+  - Sort d'ouverture : un anneau rouge repéré à plus de 2 cases de la case de départ (autre élément rouge) n'est plus
+    pris pour le personnage.
+  - Limite : un arc presque plat (haut ou bas de l'anneau) ne permet pas de situer le monstre avec précision.
+
+VERSION 0.8.7 : copie pour les nouveaux monstres UNIQUEMENT (sangliers, pas de bouftous)
+  - Correction : sur certaines cartes (sol vert olive), le jeu affiche la portée du sort dans un bleu
+    légèrement différent. Le programme ne le reconnaissait pas, croyait que le sort n'était pas
+    sélectionné et passait son tour sans se déplacer ni attaquer. Il reconnaît maintenant la portée
+    quelle que soit la carte, et vérifie aussi le cadre orange autour de l'icône du sort.
+  - Secours : si la sélection du sort reste invisible, le programme essaie quand même les adversaires
+    un par un (la fenêtre de confirmation avec la coche verte dit si le lancer est possible), puis se
+    rapproche si aucun ne répond. Il écrit alors dans le journal « Diagnostic de sélection » avec des
+    chiffres, et enregistre une image « selection_sort_….png » dans le dossier logs.
+  - Le journal commence par la ligne « DofusAuto 0.8.7 » : si elle n'apparaît pas, ce n'est pas cette version.
+  - Monstres : seulement les sangliers (assets\monsters\sanglier_blanc, _gris, _marron, _noir).
+    Les images des bouftous ne sont plus dans cette copie (elles restent dans ta version d'origine).
