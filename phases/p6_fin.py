@@ -9,16 +9,22 @@ from core.vision import scan
 from phases.base import Context
 from phases.p2_combat import find_ui
 
+POPUP_CLOSE_VARIANTS = ("fermer_resultat", "fermer_niveau")   # croix verte, ou bouton vert « Fermer » (montée de niveau)
 POPUP_MIN_GAP_PX = 40      # une croix « fermer » plus basse (ou plus haute) que le titre du résultat appartient à une autre fenêtre
+
+
+def find_popup_close(ctx: Context, scene):
+    """Tous les moyens de fermer une fenêtre ajoutée : croix verte OU bouton « Fermer » de la montée de niveau."""
+    templates = [t for t in ctx.ui_templates if t.variant in POPUP_CLOSE_VARIANTS]
+    return scan(scene, templates, ctx.config.ui_threshold).detections if templates else []
 
 
 def popup_close_buttons(ctx: Context, scene, title):
     """Croix de fermeture des fenêtres posées PAR-DESSUS le résultat du combat (montée de niveau…).
     La croix de la fenêtre de résultat est alignée sur son titre : toutes les autres sont celles d'une fenêtre ajoutée."""
-    templates = [t for t in ctx.ui_templates if t.variant == "fermer_resultat"]
-    if not templates or title is None:
+    if title is None:
         return []
-    found = scan(scene, templates, ctx.config.ui_threshold).detections
+    found = find_popup_close(ctx, scene)
     return [d for d in found if abs(d.center[1] - title.center[1]) > POPUP_MIN_GAP_PX]
 
 
@@ -45,10 +51,7 @@ def close_stray_popups(ctx: Context, should_stop) -> bool:
     scene, (ox, oy) = ctx.capture.grab()
     if find_ui(ctx, scene, "resultat_titre"):
         return False                                       # la fenêtre de résultat est gérée par close_result
-    templates = [t for t in ctx.ui_templates if t.variant == "fermer_resultat"]
-    if not templates:
-        return False
-    found = scan(scene, templates, ctx.config.ui_threshold).detections
+    found = find_popup_close(ctx, scene)
     if not found or should_stop():
         return False
     btn = max(found, key=lambda d: d.score)
