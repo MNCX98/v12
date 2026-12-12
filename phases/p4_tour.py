@@ -20,7 +20,8 @@ from phases.mapguard import trace_click
 from phases.base import Context
 from phases.casting import cast_opening, cast_secondary, opening_available, release_spells
 from phases.movement import MAX_MOVE_ATTEMPTS, move_closer, my_position, plan_move, plan_move_green   # noqa: F401 (réexportés)
-from phases.p2_combat import read_ui
+from phases.p2_combat import find_ui, read_ui
+from phases.p6_fin import find_popup_close
 from phases.primary_spell import reselect_primary, select_primary
 from phases.turn_helpers import book, find_icon, is_selected, save_diag, wait_confirm
 from core.spells import SMALL_RANGE_PIXELS
@@ -30,16 +31,34 @@ KNOWN_RANGE_PIXELS = 800             # en dessous, la zone de portée est jugée
 OWN_CELL_DISTANCE = 0.8              # un « adversaire » plus près que cela de mon personnage est mon personnage lui-même
 
 
+def close_popup_in_combat(ctx: Context, scene, origin) -> bool:
+    """Une fenêtre (montée de niveau…) s'ouvre parfois pendant le combat, avant la fenêtre de résultat, et cache le jeu :
+    on la ferme (croix verte ou bouton « Fermer »). Ces boutons n'existent pas dans l'interface normale d'un combat.
+    True = une fenêtre a été fermée (la capture précédente n'est plus à jour)."""
+    if find_ui(ctx, scene, "resultat_titre"):
+        return False                                       # la fenêtre de résultat est gérée par la phase 6
+    found = find_popup_close(ctx, scene)
+    if not found:
+        return False
+    btn = max(found, key=lambda d: d.score)
+    ctx.log("Une fenêtre (montée de niveau ?) est ouverte pendant le combat : je la ferme.")
+    inp.click(origin[0] + btn.center[0], origin[1] + btn.center[1])
+    time.sleep(1.2)
+    return True
+
+
 def wait_my_turn(ctx: Context, should_stop) -> str:
     """Attend mon tour. Retourne 'turn', 'over' (fenêtre de résultat), 'timeout' ou 'stopped'."""
     t0 = time.time()
     while time.time() - t0 < ctx.config.turn_wait_s and not should_stop():
-        scene, _ = ctx.capture.grab()
+        scene, origin = ctx.capture.grab()
         r = read_ui(scene, ctx.ui_templates, ctx.config.ui_threshold)
         if "resultat_titre" in r.found:
             return "over"
         if r.turn_active:
             return "turn"
+        if close_popup_in_combat(ctx, scene, origin):
+            continue
         time.sleep(0.4)
     return "stopped" if should_stop() else "timeout"
 
@@ -52,6 +71,7 @@ class TurnState:
     moved: bool = False            # un seul déplacement réussi par tour pour le sort principal
     move_failures: int = 0         # déplacements ratés : on réessaie avant de renoncer
     opening_done: bool = False     # sort d'ouverture lancé ce tour
+    blind_probe_failed: bool = False   # essai à l'aveugle (sélection jamais vue) déjà raté ce tour : on n'en refait pas
 
 
 # --- étapes du sort principal -----------------------------------------------------------------------
@@ -151,7 +171,13 @@ def _cast_on_targets(ctx: Context, st: TurnState, scene, ox, oy, enemies, me, or
     """Clique les adversaires à portée (3 au plus) jusqu'à ce que la fenêtre de confirmation valide un lancer.
     Retourne (lancé, scene) ; scene peut avoir été relue entre deux essais."""
     cfg = ctx.config
-    for target in in_range[:3]:
+    targets = in_range[:3]
+    if ctx.select_unverified:                          # sélection jamais vue (souvent : plus assez de PA) : un seul essai par tour
+        if st.blind_probe_failed:
+            ctx.log("Sélection du sort non vérifiée et un essai a déjà échoué ce tour : je ne clique plus de monstre.")
+            return False, scene
+        targets = in_range[:1]
+    for target in targets:
         dist = grid_distance(target.center, origin)
         ctx.log(f"Cible à {dist:.1f} case(s) en {target.center}.")
         save_diag(ctx, scene, enemies, me, target)
@@ -169,6 +195,8 @@ def _cast_on_targets(ctx: Context, st: TurnState, scene, ox, oy, enemies, me, or
                 time.sleep(cfg.pause_between_casts_ms / 1000)
             return True, scene
         ctx.log("Pas de confirmation sur cette cible.")
+        if ctx.select_unverified:
+            st.blind_probe_failed = True
         if st.casts > 0 and ctx.select_unverified:      # déjà un lancer réussi ce tour : plus de PA probable, inutile d'essayer les autres cibles
             ctx.log("Plus assez de PA probable : j'arrête d'essayer les autres monstres.")
             break
@@ -181,9 +209,11 @@ def _cast_on_targets(ctx: Context, st: TurnState, scene, ox, oy, enemies, me, or
 def _primary_step(ctx: Context, st: TurnState, should_stop) -> bool:
     """Une tentative de lancer le sort principal. True = on continue la boucle du tour, False = on s'arrête là."""
     cfg = ctx.config
-    scene0, _ = ctx.capture.grab()
+    scene0, origin0 = ctx.capture.grab()
     if find_icon(ctx, scene0, "resultat_titre"):
         ctx.log("Le combat est terminé.")
+        return False
+    if close_popup_in_combat(ctx, scene0, origin0):        # fenêtre de niveau qui cache le jeu : on la ferme, on ne clique rien d'autre
         return False
     was_unverified = ctx.select_unverified
     if not select_primary(ctx):
