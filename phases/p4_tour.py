@@ -50,6 +50,7 @@ def close_popup_in_combat(ctx: Context, scene, origin) -> bool:
 def wait_my_turn(ctx: Context, should_stop) -> str:
     """Attend mon tour. Retourne 'turn', 'over' (fenêtre de résultat), 'timeout' ou 'stopped'."""
     t0 = time.time()
+    popup_closed, calm = False, 0
     while time.time() - t0 < ctx.config.turn_wait_s and not should_stop():
         scene, origin = ctx.capture.grab()
         r = read_ui(scene, ctx.ui_templates, ctx.config.ui_threshold)
@@ -58,7 +59,18 @@ def wait_my_turn(ctx: Context, should_stop) -> str:
         if r.turn_active:
             return "turn"
         if close_popup_in_combat(ctx, scene, origin):
+            popup_closed, calm = True, 0
             continue
+        if popup_closed:
+            # Après avoir fermé une fenêtre en combat : si on ne voit plus ni la grille de sorts ni « Fin du tour », le combat
+            # est fini et on est déjà revenu sur la carte (la fenêtre de résultat a été fermée avec la fenêtre de niveau).
+            if "fin_du_tour" not in r.found and not find_ui(ctx, scene, "sort_attaque"):
+                calm += 1
+                if calm >= 4:
+                    ctx.log("Plus aucune interface de combat après la fermeture d'une fenêtre : le combat est terminé.")
+                    return "over"
+            else:
+                calm = 0
         time.sleep(0.4)
     return "stopped" if should_stop() else "timeout"
 
